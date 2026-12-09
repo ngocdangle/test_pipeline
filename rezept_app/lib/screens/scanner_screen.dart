@@ -6,6 +6,7 @@ import '../models/zutaten_erkennung.dart';
 import '../pipeline/bild_process.dart';
 import '../pipeline/zutaten_process.dart';
 import '../services/lebensmittel_erkennen.dart';
+import 'rezept_screen.dart';
 
 class ScannerScreen extends StatefulWidget{
   const ScannerScreen({super.key});
@@ -72,6 +73,21 @@ class _ScannerScreenState extends State<ScannerScreen>{
         });
       }
     }
+  }
+
+  void rezepteAnzeigen() {
+    final zutatenNamen = _zutaten
+      .map((zutat) => zutat.name)
+      .toList();
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RezeptScreen(
+        erkannteZutaten: zutatenNamen,
+        ),
+      ),
+    );
   }
 
   @override
@@ -155,6 +171,14 @@ class _ScannerScreenState extends State<ScannerScreen>{
                   fontWeight: FontWeight.bold
                 ),
               ),
+              const SizedBox(height: 16),
+
+              FilledButton.icon(
+                onPressed: rezepteAnzeigen,
+                icon: const Icon(Icons.restaurant_menu),
+                label: const Text('Rezepte finden'),
+              ),
+              
               const SizedBox(height: 12),
 
               ..._zutaten.map((zutaten) {
