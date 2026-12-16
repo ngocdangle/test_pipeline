@@ -8,6 +8,8 @@ import '../pipeline/zutaten_process.dart';
 import '../services/lebensmittel_erkennen.dart';
 import 'rezept_screen.dart';
 
+import '../services/ml_kit_service.dart';
+
 class ScannerScreen extends StatefulWidget{
   const ScannerScreen({super.key});
 
@@ -24,6 +26,10 @@ class _ScannerScreenState extends State<ScannerScreen>{
   List<ZutatenErkennung> _zutaten = [];
   bool isGeladen = false;
 
+  //ML KIT 
+  final MlKitService mlKitService = MlKitService();
+  String? _imagePath;
+
   //Bild aus dem Kamera/Galerie auswählen
   Future<void> bildWaehlen(ImageSource source) async{
     final XFile? image =  await _picker.pickImage(
@@ -37,11 +43,13 @@ class _ScannerScreenState extends State<ScannerScreen>{
     if (!mounted) return;
     setState(() {
       _imageBytes = bytes;
+      _imagePath = image.path; //MLKit lädt das bild direkt üner seinen dateipfad
       _zutaten = [];
     });
   }
 
   //Scannen starten
+  /* wird durch ML Kit ersetzt
   Future<void> scanImage() async {
     final imageBytes = _imageBytes;
     if (imageBytes == null) return;
@@ -54,7 +62,8 @@ class _ScannerScreenState extends State<ScannerScreen>{
       //bild vorbereiten
       final bildVorbereitung = await _bildProcess.process(imageBytes);
       //KI Bilderkennung
-      final erkennen = await _lebensmittelErkennen.erkennen(bildVorbereitung);
+      /*final erkennen = await _lebensmittelErkennen.erkennen(bildVorbereitung);*/
+      final erkennen = await mlKitService.erkennen(_imagePath!);
       //Zutaten verarbeiten
       final result = _zutatenProcess.process(erkennen);
 
@@ -73,6 +82,43 @@ class _ScannerScreenState extends State<ScannerScreen>{
         });
       }
     }
+  }
+  */
+  Future<void> scanImage() async {
+    final imagePath = _imagePath;
+    if(imagePath == null) return;
+
+     setState(() {
+      isGeladen = true;
+      _zutaten = [];
+    });
+    try{
+      final labels = await mlKitService.erkennen(imagePath);
+      for (final label in labels) {
+        print(
+          'Erkannt: ${label.label} | '
+          'Sicherheit: ${(label.confidence * 100).toStringAsFixed(1)}%'
+        );
+      }
+    }catch(e){
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Fehler: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+        isGeladen = false;
+      });
+      }
+    }
+  }
+
+  //nach dem verlassen des screen - service
+  @override
+  void dispose() {
+    mlKitService.dispose();
+    super.dispose();
   }
 
   void rezepteAnzeigen() {
